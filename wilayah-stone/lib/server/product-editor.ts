@@ -7,6 +7,7 @@ import {assignVariationSkus,parseVariationSetup} from '../variations';
 import {audit,can,type Staff} from './access';
 import {parseProductDescription,descriptionText,descriptionImageIds,readProductDescription,DESCRIPTION_TEXT_LIMIT} from '../product-description';
 import {productPublicationIssues} from '../product-publication';
+import {normalizeProductSale,productPricingIssues} from '../product-pricing';
 
 const productId=z.string().regex(/^[A-Z0-9][A-Z0-9-]{2,29}$/);
 const text=(max:number)=>z.string().max(max).default('');
@@ -45,6 +46,8 @@ export async function saveProduct(staff:Staff,b:any){
   if(rich)candidate.description=descriptionText(rich);
  }catch(e){throw new HttpError(400,e instanceof Error?e.message:'Choose supported description formatting.')}
  let data:z.infer<typeof schema>;try{data=schema.parse(candidate)}catch(e){if(e instanceof z.ZodError)throw invalidFields(e);throw e}
+ const pricingIssues=productPricingIssues(data);if(pricingIssues.length)throw new HttpError(400,pricingIssues.join(' '));
+ Object.assign(data,normalizeProductSale(data));
  if(original&&(data.stone!==original.stone||data.engraving.replace(/ \(AS\)$/,'')!==original.engraving.replace(/ \(AS\)$/,'')))throw new HttpError(400,'Keep the original design’s stone and engraving. Create a new product for a different design.');
  if(data.price!==null&&Math.abs(data.price*100-Math.round(data.price*100))>1e-6)throw new HttpError(400,'Use no more than two decimal places for PKR prices.');
  const custom=!original,published=b.intent==='draft'?false:['publish','schedule'].includes(b.intent)?true:data.published??previous?.data.published??!custom;
@@ -57,5 +60,5 @@ export async function saveProduct(staff:Staff,b:any){
  for(const imageId of images){const media=await getRecord(imageId,'upload');if(media?.owner!=='store'||media.data.purpose!=='product-image')throw new HttpError(400,'Choose product images uploaded in the catalogue editor.')}
  for(const imageId of descriptionImageIds(rich)){const media=await getRecord(imageId,'upload');if(media?.owner!=='store'||!['product-image','product-description'].includes(media.data.purpose))throw new HttpError(400,'Choose description images uploaded in the catalogue editor.')}
  const result=await saveCatalogueProduct(previous,saved);if(!result.ok)throw new HttpError(409,result.reason==='sku'?'This SKU belongs to another product or variation.':'This product changed. Refresh before saving.');
- await audit(staff,creating?'product.created':'product.updated',id,{sku,published});return json({ok:true,id,published});
+ await audit(staff,creating?'product.created':'product.updated',id,{sku,published});const persisted=await getRecord(id,'product');if(!persisted)throw new HttpError(503,'The product was saved but its latest version could not be confirmed. Refresh the catalogue before continuing.');return json({ok:true,id,published,updatedAt:persisted.updated});
 }

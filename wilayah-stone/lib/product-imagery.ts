@@ -3,7 +3,7 @@ import type {Product} from './catalog';
 export const ringImageCaption='Design render. Your ring is individually made to the stone, size and engraving agreed with the atelier.';
 
 export function productImage(product:Pick<Product,'id'|'stone'|'engraving'|'imageIds'>,view:number=0){
- const custom=product.imageIds?.[view]||product.imageIds?.[0];if(custom)return {src:'/api/media/'+custom,srcSet:'/api/media/'+custom+' 960w',alt:`${product.stone} silver ring${product.engraving==='Plain'?'':` with ${product.engraving} engraving`} — ${view===1?'detail':'front'} view`};
+ const custom=product.imageIds?.[view]||product.imageIds?.[0];if(custom)return {src:'/api/media/'+custom,srcSet:'/api/media/'+custom+' 960w',alt:`${product.stone} silver ring${product.engraving==='Plain'?'':` with ${product.engraving} engraving`} — ${view===0?'main image':view===1?'detail image':`gallery image ${view+1}`}`};
  const file=product.id.toLowerCase()+(view===1?'-detail':'')+(['WS-105','WS-205','WS-305','WS-207'].includes(product.id)?'-v2':'');
  return {
   src:`/assets/products/${file}-960.webp`,

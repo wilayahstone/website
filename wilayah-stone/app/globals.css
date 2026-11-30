@@ -90,6 +90,29 @@ footer{background:#f5f6f0;border-top:1px solid #dde3d8}.footer-note{color:#64745
 .product-meta dd{margin:0;font-size:13px;font-weight:600}
 .product-description-section{grid-column:1/-1}
 .product-description-section .description-preview,.product-description-section .product-rich-content{padding:0}
+.product-information-flow{display:block}
+.product-information-flow>section{margin:0 0 32px}
+.product-information-flow .product-description-section{border-top:1px solid #e5e6de;padding-top:20px}
+.product-information-flow .product-description-section h2,.product-information-flow .product-description-section h3{margin-top:0}
+.product-care-section{border-top:1px solid #e5e6de;padding-top:24px;margin:12px 0 30px}
+.product-care-section h2{font-size:23px;margin:20px 0}
+.product-care-section p{font-size:13px;line-height:1.9;margin:12px 0}
+.product-price-display{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.product-price-display .original-price{font-size:.9em;text-decoration:line-through;color:#747d73}
+.product-price-display .price-quote{font-size:1.15em;color:#083d2e;font-weight:600}
+.product-price-display.compact{gap:6px;font-size:12px}
+.product-price-display.compact .price-quote{font-size:1em}
+.product-price-display.compact .discount-badge{font-size:9px;padding:3px 5px}
+.product-modal .product-information{margin-top:24px;padding-top:14px}
+.product-modal .product-information h3{font-size:19px;margin:12px 0}
+.product-modal .product-information dl>div{grid-template-columns:minmax(90px,1fr) minmax(0,1.4fr)}
 .admin-gallery-item{border:1px solid #e5e6de;border-radius:4px;padding:10px;min-width:0}
 .admin-gallery-item .row{margin-top:8px;justify-content:flex-start;gap:8px}
 .admin-gallery-item .admin-media-upload{border:0;padding:0}
+.product-created-dialog{width:min(520px,calc(100vw - 28px));border:1px solid #d5dfd4;border-radius:12px;padding:28px;color:var(--ink);background:#fff;box-shadow:0 20px 70px #102d1f3b}
+.product-created-dialog::backdrop{background:#071d16a8}
+.product-created-dialog h2{font-size:23px;margin:12px 0}
+.product-created-dialog p{font-size:14px;line-height:1.7;margin:10px 0}
+.product-created-dialog .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.product-created-dialog .row>*{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px}
+.product-created-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#edf4ec;color:#17523e}

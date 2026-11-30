@@ -14,58 +14,88 @@ import {MediaUpload} from './media-upload';
 import {DeleteRecord} from './record-archive';
 const RichDescriptionEditor=lazy(()=>import('./rich-description-editor'));
 type Mutate=(action:string,payload:any,message?:string)=>Promise<boolean>;
+type ProductMutation=(payload:unknown,message:string)=>Promise<{id:string;published:boolean;updatedAt?:string}|null>;
 type EditorState={ready:boolean;valid:boolean;draftValid:boolean;uploading:boolean;issue:string};
+type CreateConfirmation={id:string;name:string;intent:'draft'|'publish'|'schedule'};
 function localDateTime(value:string){const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 const emptyEditorState:EditorState={ready:false,valid:false,draftValid:false,uploading:false,issue:''};
-export function CatalogueManager({products,suppliers,busy,mutate,canWrite,canArchive}:{products:Product[];suppliers:any[];busy:boolean;mutate:Mutate;canWrite:boolean;canArchive:boolean}){
- const [query,setQuery]=useState(''),[filter,setFilter]=useState('All products'),[editing,setEditing]=useState<Product|null>(null),[creating,setCreating]=useState(false),[uploading,setUploading]=useState<Record<number,boolean>>({}),[descriptionState,setDescriptionState]=useState<EditorState>(emptyEditorState),[issues,setIssues]=useState<string[]>([]),[saving,setSaving]=useState<'draft'|'publish'|'schedule'|null>(null),[autoSaveStatus,setAutoSaveStatus]=useState<'Saving…'|'Saved'|'Saved locally'|'Offline — saved locally'|''>('');
- const original=useRef(''),savingLock=useRef(false),errorBox=useRef<HTMLDivElement>(null),descriptionEditor=useRef<DescriptionEditorHandle>(null),autoSaveTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,canWrite,canArchive}:{products:Product[];suppliers:any[];busy:boolean;mutate:Mutate;mutateProduct:ProductMutation;canWrite:boolean;canArchive:boolean}){
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('All products'),[editing,setEditing]=useState<Product|null>(null),[creating,setCreating]=useState(false),[newProduct,setNewProduct]=useState(false),[createdConfirmation,setCreatedConfirmation]=useState<CreateConfirmation|null>(null),[uploading,setUploading]=useState<Record<number,boolean>>({}),[descriptionState,setDescriptionState]=useState<EditorState>(emptyEditorState),[issues,setIssues]=useState<string[]>([]),[saving,setSaving]=useState<'draft'|'publish'|'schedule'|null>(null),[autoSaveStatus,setAutoSaveStatus]=useState<'Saving…'|'Saved'|'Saved locally'|'Offline — saved locally'|'Local save unavailable'|''>( ''),[online,setOnline]=useState(true);
+ const original=useRef(''),savingLock=useRef(false),autoSaving=useRef(false),errorBox=useRef<HTMLDivElement>(null),descriptionEditor=useRef<DescriptionEditorHandle>(null),autoSaveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),successDialog=useRef<HTMLDialogElement>(null);
  const dirty=!!editing&&JSON.stringify(editing)!==original.current,locked=busy||saving!==null;
  useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
+ useEffect(()=>{const dialog=successDialog.current;if(!dialog)return;if(createdConfirmation&&!dialog.open)dialog.showModal();else if(!createdConfirmation&&dialog.open)dialog.close()},[createdConfirmation]);
+ useEffect(()=>{
+  const updateOnline=()=>{const connected=navigator.onLine;setOnline(connected);if(connected&&dirty)setAutoSaveStatus('Saving…')};
+  updateOnline();window.addEventListener('online',updateOnline);window.addEventListener('offline',updateOnline);
+  return()=>{window.removeEventListener('online',updateOnline);window.removeEventListener('offline',updateOnline)};
+ },[dirty]);
  useEffect(()=>{
   if(!editing||!dirty)return;
   setAutoSaveStatus('Saving…');
   if(autoSaveTimer.current)clearTimeout(autoSaveTimer.current);
   autoSaveTimer.current=setTimeout(()=>{
    const snapshotDescription=descriptionEditor.current?.snapshot().doc;
-   const snapshot={...editing,description:snapshotDescription?descriptionText(snapshotDescription):editing.description,descriptionRichText:snapshotDescription||editing.descriptionRichText};
+   const snapshot={...editing,description:snapshotDescription?descriptionText(snapshotDescription):editing.description,descriptionRichText:snapshotDescription||editing.descriptionRichText,_localSavedAt:new Date().toISOString()};
    try{
     localStorage.setItem('ws-product-draft-'+editing.id,JSON.stringify(snapshot));
     setAutoSaveStatus(navigator.onLine?'Saved locally':'Offline — saved locally');
-   }catch{setAutoSaveStatus('Offline — saved locally')}
+   }catch{setAutoSaveStatus('Local save unavailable')}
   },800);
   return()=>{if(autoSaveTimer.current)clearTimeout(autoSaveTimer.current)};
  },[editing,dirty]);
  useEffect(()=>{
-  if(!editing||!dirty||Object.values(uploading).some(Boolean)||!descriptionState.ready)return;
+  if(!editing||!dirty||!online||busy||saving||autoSaving.current||Object.values(uploading).some(Boolean)||!descriptionState.ready)return;
   const timer=setTimeout(()=>{
    const current=descriptionEditor.current?.snapshot();
-   if(!current?.ready||current.uploading||current.dialogOpen)return;
+   if(!current?.ready||current.uploading||current.dialogOpen||autoSaving.current||savingLock.current)return;
    const data={...editing,description:descriptionText(current.doc),descriptionRichText:current.doc,imageIds:(editing.imageIds||[]).filter(Boolean)};
    setAutoSaveStatus(navigator.onLine?'Saving…':'Offline — saved locally');
-   void mutate('product',{intent:'draft',create:creating,expectedUpdatedAt:creating?undefined:editing.updated,data},'Draft auto-saved.').then(ok=>{
-    if(ok){setAutoSaveStatus('Saved');setCreating(false);original.current=JSON.stringify(editing)}
-   });
-  },12000);
+   autoSaving.current=true;
+   void mutateProduct({intent:'draft',create:creating,expectedUpdatedAt:creating?undefined:editing.updated,data},'Draft auto-saved.').then(result=>{
+    if(result){
+     const saved={...editing,updated:result.updatedAt||editing.updated,description:data.description,descriptionRichText:data.descriptionRichText};
+     setEditing(saved);setAutoSaveStatus('Saved');setCreating(false);original.current=JSON.stringify(saved);
+     try{localStorage.removeItem('ws-product-draft-'+editing.id)}catch{}
+    }
+   }).finally(()=>{autoSaving.current=false});
+  },autoSaveStatus==='Offline — saved locally'?0:12000);
   return()=>clearTimeout(timer);
- },[editing,dirty,creating,uploading,descriptionState.ready,mutate]);
+ },[editing,dirty,creating,uploading,descriptionState.ready,busy,saving,mutateProduct,online,autoSaveStatus]);
  function start(product?:Product){
-  setDescriptionState(emptyEditorState);setUploading({});setIssues([]);setCreating(!product);
+  setDescriptionState(emptyEditorState);setUploading({});setIssues([]);setCreating(!product);setNewProduct(!product);setAutoSaveStatus('');
   const newValue:Product={id:'PRD-'+crypto.randomUUID().replace(/-/g,'').slice(0,20).toUpperCase(),sku:'',name:'',stone:'',engraving:'Plain',metal:'925 sterling silver',price:null,originalPrice:null,discountedPrice:null,discountPercent:null,soldCount:0,availableQuantity:0,condition:'New',status:'Design preview',weight:'',dimensions:'',origin:'',treatment:'',description:'',supplier:'',capacity:0,deliveryDays:0,verified:false,published:false,custom:true,imageIds:[]};
-  let value:Product;
+  let value:Product,recoveredLocally=false;
   if(product)value=structuredClone(product);
   else{
    try{
     const keys=Object.keys(localStorage).filter(key=>key.startsWith('ws-product-draft-'));
-    let recovered:Product|null=null;
-    for(const key of keys){try{const candidate=JSON.parse(localStorage.getItem(key)||'null') as Product|null;if(candidate?.id?.startsWith('PRD-')&&(candidate.name||candidate.description||candidate.imageIds?.length))recovered=candidate}catch{}}
-    value=recovered||newValue;
+    let recovered:Product|null=null,recoveredAt=0;
+    for(const key of keys){try{const candidate=JSON.parse(localStorage.getItem(key)||'null') as (Product&{_localSavedAt?:string})|null,at=Date.parse(candidate?._localSavedAt||'')||0;if(candidate?.id?.startsWith('PRD-')&&(candidate.name||candidate.description||candidate.imageIds?.length)&&at>=recoveredAt){recovered=candidate;recoveredAt=at}}catch{}}
+    value=recovered||newValue;recoveredLocally=!!recovered;
    }catch{value=newValue}
   }
-  original.current=JSON.stringify(value);setEditing(value);window.scrollTo({top:0,behavior:'smooth'});
+  original.current=JSON.stringify(value);setEditing(value);if(recoveredLocally)setAutoSaveStatus('Saved locally');window.scrollTo({top:0,behavior:'smooth'});
  }
- function close(){if(locked)return;if(dirty&&!window.confirm('Discard the unsaved changes? Choose Cancel to continue editing and save a draft.'))return;setEditing(null);setIssues([])}
+ function close(){if(locked)return;if(dirty&&!window.confirm('Discard the unsaved changes? Choose Cancel to continue editing and save a draft.'))return;setEditing(null);setIssues([]);setNewProduct(false)}
  const update=(key:keyof Product,value:any)=>{setIssues([]);setEditing(old=>old?{...old,[key]:value}:old)};
+ function updateSale(key:'originalPrice'|'discountedPrice'|'discountPercent',value:number|null){
+  setIssues([]);
+  setEditing(old=>{
+   if(!old)return old;
+   const next={...old,[key]:value};
+   if(key==='originalPrice'){
+    if(value===null){next.discountedPrice=null;next.discountPercent=null}
+    else if(next.discountPercent!=null&&next.discountPercent>0&&next.discountPercent<100)next.discountedPrice=Math.round(value*(1-next.discountPercent/100)*100)/100;
+    else if(next.discountedPrice!=null&&next.discountedPrice<value)next.discountPercent=Math.round((1-next.discountedPrice/value)*10000)/100;
+   }else if(key==='discountedPrice'){
+    if(value===null)next.discountPercent=null;
+    else if(next.originalPrice!=null&&value<next.originalPrice)next.discountPercent=Math.round((1-value/next.originalPrice)*10000)/100;
+   }else if(value===null){next.discountedPrice=null}
+   else if(next.originalPrice!=null&&value>0&&value<100)next.discountedPrice=Math.round(next.originalPrice*(1-value/100)*100)/100;
+   return next;
+  });
+ }
  const image=(index:number,id:string)=>{const values=[...(editing?.imageIds||[])];if(id)values[index]=id;else values.splice(index,1);update('imageIds',values)};
  const moveImage=(index:number,direction:-1|1)=>{const values=[...(editing?.imageIds||[])],next=index+direction;if(next<0||next>=values.length)return;[values[index],values[next]]=[values[next],values[index]];update('imageIds',values)};
  function showIssues(messages:string[]){setIssues(messages);requestAnimationFrame(()=>errorBox.current?.focus())}
@@ -79,7 +109,14 @@ export function CatalogueManager({products,suppliers,busy,mutate,canWrite,canArc
   const data={...editing,...commerce,...variations,description:descriptionText(descriptionRichText),descriptionRichText,published:intent!=='draft',imageIds:(editing.imageIds||[]).filter(Boolean)};
   if(intent==='schedule'&&(!editing.publishAt||Date.parse(editing.publishAt)<=Date.now())){showIssues(['Choose a future publication date and time.']);return}if(intent!=='draft'){const missing=productPublicationIssues(data);if(missing.length){showIssues(missing);return}}
   savingLock.current=true;setSaving(intent);setIssues([]);
-  try{const ok=await mutate('product',{intent,create:creating,expectedUpdatedAt:creating?undefined:editing.updated,data},intent==='schedule'?'Listing scheduled. It will appear automatically at the selected time.':intent==='draft'?'Draft saved. Reopen it from the Drafts list to continue editing.':creating?'Product created and published.':editing.published===false?'Product published.':'Product changes saved.');if(ok){original.current='';setEditing(null);setFilter(intent==='draft'?'Drafts':intent==='schedule'?'Scheduled':'Published');setQuery('')}else showIssues(['The product could not be saved. Your work is still in the editor. Check the message above, then try again.'])}finally{savingLock.current=false;setSaving(null)}
+  try{
+   const result=await mutateProduct({intent,create:creating,expectedUpdatedAt:creating?undefined:editing.updated,data},intent==='schedule'?'Listing scheduled. It will appear automatically at the selected time.':intent==='draft'?'Draft saved. Reopen it from the Drafts list to continue editing.':creating?'Product created and published.':editing.published===false?'Product published.':'Product changes saved.');
+   if(result){
+    try{localStorage.removeItem('ws-product-draft-'+editing.id)}catch{}
+    if(newProduct)setCreatedConfirmation({id:result.id,name:editing.name||'Untitled product',intent});
+    original.current='';setEditing(null);setNewProduct(false);setFilter(intent==='draft'?'Drafts':intent==='schedule'?'Scheduled':'Published');setQuery('');
+   }else showIssues(['The product could not be saved. Your work is still in the editor. Check the message above, then try again.'])
+  }finally{savingLock.current=false;setSaving(null)}
  }
  const visible=products.filter(p=>(filter==='All products'||filter==='Drafts'&&listingState(p)==='Draft'||filter==='Published'&&listingState(p)==='Published'||filter==='Scheduled'&&listingState(p)==='Scheduled')&&[p.id,p.sku,p.name,p.stone,...(p.variations||[]).map(variation=>variation.sku)].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>{const aTime=Date.parse(a.updated||a.publishAt||'')||0,bTime=Date.parse(b.updated||b.publishAt||'')||0;return bTime-aTime});
  return <>
@@ -107,9 +144,9 @@ export function CatalogueManager({products,suppliers,busy,mutate,canWrite,canArc
     {([['weight','Silver weight and tolerance'],['dimensions','Stone dimensions'],['origin','Disclosed origin'],['treatment','Treatment disclosure']] as const).map(([key,label])=><label key={key}>{label}<input maxLength={100} value={editing[key]} disabled={locked} onChange={event=>update(key,event.target.value)}/></label>)}
     <label>Supplier<select value={editing.supplier} disabled={locked} onChange={event=>update('supplier',event.target.value)}><option value="">Choose supplier</option>{suppliers.map(supplier=><option key={supplier.id} value={supplier.id}>{supplier.data.name}</option>)}</select></label>
     <label>Internal retail price (PKR)<input type="number" min="0" step=".01" value={editing.price??''} disabled={locked} onChange={event=>update('price',event.target.value?Number(event.target.value):null)}/><small>Fallback price for variations. Prices appear publicly only when you enable the variation price display.</small></label>
-    <label>Original price (PKR)<input type="number" min="0" step=".01" value={editing.originalPrice??''} disabled={locked} onChange={event=>update('originalPrice',event.target.value?Number(event.target.value):null)}/></label>
-    <label>Discounted price (PKR)<input type="number" min="0" step=".01" value={editing.discountedPrice??''} disabled={locked} onChange={event=>{const value=event.target.value?Number(event.target.value):null;const percent=editing.originalPrice&&value&&editing.originalPrice>value?Math.round((1-value/editing.originalPrice)*100):null;setEditing(old=>old?{...old,discountedPrice:value,discountPercent:percent}:old)}}/></label>
-    <label>Discount (%)<input type="number" min="0" max="100" step=".01" value={editing.discountPercent??''} disabled={locked} onChange={event=>update('discountPercent',event.target.value?Number(event.target.value):null)}/></label>
+    <label>Original price (PKR)<input type="number" min="0" step=".01" value={editing.originalPrice??''} disabled={locked} onChange={event=>updateSale('originalPrice',event.target.value?Number(event.target.value):null)}/></label>
+    <label>Discounted price (PKR)<input type="number" min="0" step=".01" value={editing.discountedPrice??''} disabled={locked} onChange={event=>updateSale('discountedPrice',event.target.value?Number(event.target.value):null)}/></label>
+    <label>Discount (%)<input type="number" min="0" max="99.99" step=".01" value={editing.discountPercent??''} disabled={locked} onChange={event=>updateSale('discountPercent',event.target.value?Number(event.target.value):null)}/></label>
     <label>Sold items<input type="number" min="0" step="1" value={editing.soldCount??0} disabled={locked} onChange={event=>update('soldCount',Number(event.target.value))}/></label>
     <label>Available quantity<input type="number" min="0" step="1" value={editing.availableQuantity??0} disabled={locked} onChange={event=>update('availableQuantity',Number(event.target.value))}/></label>
     <label>Condition<input maxLength={60} value={editing.condition||'New'} disabled={locked} onChange={event=>update('condition',event.target.value)}/></label>
@@ -126,5 +163,8 @@ export function CatalogueManager({products,suppliers,busy,mutate,canWrite,canArc
   <div className="catalogue-list-tools"><label className="admin-search"><Search size={16}/>Find a product<input value={query} onChange={event=>setQuery(event.target.value)} placeholder="SKU, gemstone or product name"/></label><label>Show<select value={filter} onChange={event=>setFilter(event.target.value)}>{['All products','Drafts','Scheduled','Published'].map(value=><option key={value}>{value}</option>)}</select></label></div>
   <div className="catalogue-admin-list">{visible.map(product=><article key={product.id} className="admin-panel catalogue-admin-product"><div className="catalogue-admin-image">{!product.custom||product.imageIds?.length?<ProductImage product={product}/>:<span>Add product images</span>}</div><div><span className="pill">{listingState(product)==='Scheduled'?'Scheduled':product.published===false?'Draft':product.status==='Unavailable'?'Unavailable':'Published'}</span><h3>{product.name||'Untitled product'}</h3>{listingState(product)==='Scheduled'&&<p className="small">Publishes {new Date(product.publishAt!).toLocaleString()}</p>}<p className="record-reference">SKU {product.sku||product.id}</p><p className="small">{product.stone||'Gemstone not selected'} · {product.metal}</p><div className="row">{canWrite&&<button type="button" className="outline" disabled={locked||!!editing} onClick={()=>start(product)}>{product.published===false?'Resume draft':'Edit product'}</button>}{listingIsPublic(product)&&<a className="text-link" href={'/product/'+product.id} target="_blank" rel="noopener noreferrer">View product <ArrowUpRight size={15}/></a>}{canArchive&&<DeleteRecord id={product.id} kind="product" updated={product.updated||undefined} busy={locked||!!editing} mutate={mutate}/>}</div></div></article>)}</div>
   {!visible.length&&<p className="empty">{filter==='Drafts'?'Your saved drafts will appear here.':'No products match this view.'}</p>}
+  <dialog ref={successDialog} className="product-created-dialog" aria-labelledby="product-created-title" onClose={()=>setCreatedConfirmation(null)}>
+   {createdConfirmation&&<><div className="product-created-icon"><Send size={22}/></div><h2 id="product-created-title">{createdConfirmation.intent==='publish'?'Product created successfully':createdConfirmation.intent==='schedule'?'Product scheduled successfully':'Draft saved successfully'}</h2><p><strong>{createdConfirmation.name}</strong> · {createdConfirmation.id}</p><p>{createdConfirmation.intent==='publish'?'The product is now published and visible in the storefront.':createdConfirmation.intent==='schedule'?'The product will appear in the storefront at its scheduled time.':'Your draft is saved and can be reopened from the Drafts list.'}</p><div className="row">{createdConfirmation.intent==='publish'&&<a className="primary" href={'/product/'+createdConfirmation.id} target="_blank" rel="noopener noreferrer">View product <ArrowUpRight size={16}/></a>}<button className="outline" type="button" autoFocus onClick={()=>setCreatedConfirmation(null)}>Done</button></div></>}
+  </dialog>
  </>;
 }
