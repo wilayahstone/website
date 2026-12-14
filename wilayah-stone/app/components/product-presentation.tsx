@@ -1,14 +1,15 @@
 import type {Product} from '../../lib/catalog';
-import {productPriceLabel} from '../../lib/variations';
+import {hasVariations,productPriceLabel} from '../../lib/variations';
 import {productMoney,productSale} from '../../lib/product-pricing';
 import {productMaterialDescription} from '../../lib/variations';
 import {safePublicStatus} from '../../lib/commerce';
 import {ProductDescription} from './product-description';
 
 export function ProductPriceDisplay({product,compact=false}:{product:Product;compact?:boolean}){
- const sale=productSale(product);
+ const sale=!hasVariations(product)&&product.showPublicPrice?productSale(product):null;
+ const price=!hasVariations(product)&&product.showPublicPrice&&product.price!==null?productMoney(product.price):productPriceLabel(product);
  return <span className={`product-price-display${compact?' compact':''}`}>
-  {sale?<><span className="original-price">{productMoney(sale.originalPrice)}</span><strong className="price-quote">{productMoney(sale.discountedPrice)}</strong><span className="discount-badge">{sale.discountPercent}% OFF</span></>:<span className="price-quote">{productPriceLabel(product)}</span>}
+  {sale?<><span className="original-price">{productMoney(sale.originalPrice)}</span><strong className="price-quote">{productMoney(sale.discountedPrice)}</strong><span className="discount-badge">{sale.discountPercent}% OFF</span></>:<span className="price-quote">{price}</span>}
  </span>;
 }
 

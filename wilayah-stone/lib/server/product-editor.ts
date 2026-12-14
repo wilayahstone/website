@@ -23,7 +23,7 @@ const schema=z.object({
  availableQuantity:z.number().int().min(0).max(100000000).default(0),
  condition:z.string().trim().max(60).default('New'),
  weight:text(100),dimensions:text(100),origin:text(100),treatment:text(100),description:text(DESCRIPTION_TEXT_LIMIT),supplier:text(200),
- capacity:z.number().int().min(0).max(10000).default(0),deliveryDays:z.number().int().min(0).max(365).default(0),verified:z.boolean().default(false),
+ capacity:z.number().int().min(0).max(10000).default(0),deliveryDays:z.number().int().min(0).max(365).default(0),verified:z.boolean().default(false),showPublicPrice:z.boolean().default(false),
  imageIds:z.array(z.string().uuid()).max(8).optional(),published:z.boolean().optional(),
 });
 function invalidFields(error:z.ZodError){const labels:Record<string,string>={id:'product reference',sku:'SKU',name:'product name',stone:'gemstone',engraving:'engraving / design name',description:'product description',price:'internal price',imageIds:'product images',capacity:'reserved units',deliveryDays:'production days'};const fields=[...new Set(error.issues.map(issue=>labels[String(issue.path[0])]||String(issue.path[0]||'product details')))];return new HttpError(400,'Check the '+fields.join(', ')+'. Your changes are still in the editor.')}
