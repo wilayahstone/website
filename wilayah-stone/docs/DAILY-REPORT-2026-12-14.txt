@@ -1,0 +1,15 @@
+Daily Task Report
+Date: Monday, 14 December 2026
+Project: Wilayah Stone
+
+Completed
+
+- Added a seller-side “Other” gemstone option to product listings, with a manual gemstone-name field. Custom names are saved, searchable and shown with general stone identity and care guidance.
+- Added storefront price visibility controls for products without variations. When enabled, the buyer sees the original price, discounted price and calculated discount. Variation pricing retains its separate visibility control.
+- Moved “Other” to the top of the gemstone choices so it is visible without scrolling past the existing stones.
+- Published the feature updates to the production deployment and checked the production storefront and health endpoint.
+- TypeScript validation and the production build passed. All 180 automated tests passed.
+
+Operational follow-up
+
+- A dedicated company SIM for project communications was raised as a privacy and access-control consideration. No phone number, WhatsApp account or vendor-contact record was changed. Confirm company ownership, access permissions and the migration plan before switching numbers.
