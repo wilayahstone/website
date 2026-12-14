@@ -14,6 +14,7 @@ const descriptionHelpers=await import(moduleURL('lib/product-description.ts'));
 const {parseProductDescription,descriptionText,descriptionImageIds,descriptionImageCount,plainDescriptionDocument,safeDescriptionLink,DESCRIPTION_TEXT_LIMIT}=await import(moduleURL('lib/product-description.ts'));
 const {ProductDescription}=await import(moduleURL('app/components/product-description.tsx'));
 const {descriptionEditorExtensions}=await import(moduleURL('lib/description-editor-extensions.ts'));
+const {productDescription}=await import(moduleURL('lib/product-content.ts'));
 const text=(value,marks)=>({type:'text',text:value,...(marks?{marks}:{})}),p=(value,attrs)=>({type:'paragraph',content:[text(value)],...(attrs?{attrs}:{})});
 const imageId='11111111-1111-4111-8111-111111111111';
 function formatted(){return {type:'doc',content:[{type:'heading',attrs:{level:2,textAlign:'center',paragraphSpacing:'relaxed'},content:[text('A considered ring')]},{type:'paragraph',attrs:{textAlign:'right'},content:[text('925 sterling silver',[{type:'bold'},{type:'italic'},{type:'underline'},{type:'textStyle',attrs:{fontSize:'20px',color:'rgb(8, 61, 46)'}}]),text(' with a selected stone.')]},{type:'bulletList',content:[{type:'listItem',content:[p('An oval setting')]}]},{type:'orderedList',attrs:{start:2},content:[{type:'listItem',content:[p('Choose your ring size')]}]},{type:'paragraph',content:[text('Read the care guide',[{type:'link',attrs:{href:'/care',onclick:'injected'}}])]},{type:'image',attrs:{src:'/api/media/'+imageId,alt:'Oval Aqeeq in a silver ring',caption:'The ring’s setting',onerror:'injected'}}]}}
@@ -44,6 +45,11 @@ test('unsafe links, external images, unsupported styles and unreasonable nesting
 });
 test('malformed saved rich text falls back to the existing description without exposing unsafe content',()=>{
  const html=renderToStaticMarkup(React.createElement(ProductDescription,{description:'The original silver ring description.',richText:{type:'doc',content:[{type:'paragraph',content:[text('Unsafe',[{type:'link',attrs:{href:'javascript:alert(1)'}}])]}]}}));assert.match(html,/The original silver ring description/);assert.doesNotMatch(html,/javascript:|Unsafe/);
+});
+test('stone descriptions remain usable for newly added gemstone names',()=>{
+ const description=productDescription('Lapis Lazuli','Plain');
+ assert.match(description,/made-to-order ring featuring Lapis Lazuli/i);
+ assert.match(description,/confirmed details/);
 });
 
 test('images within list items preserve captions, count repeated placements and remain valid editor content',()=>{const image={type:'image',attrs:{src:'/api/media/'+imageId,alt:'A silver ring detail',caption:'The silver setting'}};const doc=parseProductDescription({type:'doc',content:[{type:'bulletList',content:[{type:'listItem',content:[p('A closer look at the ring.'),image]}]},image]});const node=getSchema(descriptionEditorExtensions()).nodeFromJSON(doc);node.check();assert.deepEqual(parseProductDescription(node.toJSON()),doc);assert.equal(descriptionImageCount(doc),2);assert.deepEqual(descriptionImageIds(doc),[imageId]);});

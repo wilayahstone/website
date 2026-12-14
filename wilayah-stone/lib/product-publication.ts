@@ -1,11 +1,11 @@
 import {variationIssues} from './variations';
-import {stones,type Product} from './catalog';
+import type {Product} from './catalog';
 import {productPricingIssues} from './product-pricing';
 /** Publication requirements are shared by the admin form and the server. Drafts may be incomplete. */
 export function productPublicationIssues(product:Product):string[]{
  const errors:string[]=[];
  if(product.name.trim().length<2)errors.push('Add a product name with at least two characters.');
- if(!stones.includes(product.stone))errors.push('Choose a gemstone.');
+ if(!product.stone.trim()||product.stone.length>60)errors.push('Choose a gemstone.');
  if(!product.engraving.trim())errors.push('Add an engraving or design name.');
  if(product.description.trim().length<20)errors.push('Add a product description with at least 20 characters.');
  if(product.sku&&!/^[A-Z0-9][A-Z0-9_-]{1,39}$/i.test(product.sku))errors.push('Use a SKU of 2–40 letters, numbers, hyphens or underscores.');

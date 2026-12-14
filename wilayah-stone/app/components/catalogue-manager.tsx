@@ -20,7 +20,7 @@ type CreateConfirmation={id:string;name:string;intent:'draft'|'publish'|'schedul
 function localDateTime(value:string){const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 const emptyEditorState:EditorState={ready:false,valid:false,draftValid:false,uploading:false,issue:''};
 export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,canWrite,canArchive}:{products:Product[];suppliers:any[];busy:boolean;mutate:Mutate;mutateProduct:ProductMutation;canWrite:boolean;canArchive:boolean}){
- const [query,setQuery]=useState(''),[filter,setFilter]=useState('All products'),[editing,setEditing]=useState<Product|null>(null),[creating,setCreating]=useState(false),[newProduct,setNewProduct]=useState(false),[createdConfirmation,setCreatedConfirmation]=useState<CreateConfirmation|null>(null),[uploading,setUploading]=useState<Record<number,boolean>>({}),[descriptionState,setDescriptionState]=useState<EditorState>(emptyEditorState),[issues,setIssues]=useState<string[]>([]),[saving,setSaving]=useState<'draft'|'publish'|'schedule'|null>(null),[autoSaveStatus,setAutoSaveStatus]=useState<'Saving…'|'Saved'|'Saved locally'|'Offline — saved locally'|'Local save unavailable'|''>( ''),[online,setOnline]=useState(true);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('All products'),[editing,setEditing]=useState<Product|null>(null),[creating,setCreating]=useState(false),[newProduct,setNewProduct]=useState(false),[otherStone,setOtherStone]=useState(false),[createdConfirmation,setCreatedConfirmation]=useState<CreateConfirmation|null>(null),[uploading,setUploading]=useState<Record<number,boolean>>({}),[descriptionState,setDescriptionState]=useState<EditorState>(emptyEditorState),[issues,setIssues]=useState<string[]>([]),[saving,setSaving]=useState<'draft'|'publish'|'schedule'|null>(null),[autoSaveStatus,setAutoSaveStatus]=useState<'Saving…'|'Saved'|'Saved locally'|'Offline — saved locally'|'Local save unavailable'|''>( ''),[online,setOnline]=useState(true);
  const original=useRef(''),savingLock=useRef(false),autoSaving=useRef(false),errorBox=useRef<HTMLDivElement>(null),descriptionEditor=useRef<DescriptionEditorHandle>(null),autoSaveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),successDialog=useRef<HTMLDialogElement>(null);
  const dirty=!!editing&&JSON.stringify(editing)!==original.current,locked=busy||saving!==null;
  useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
@@ -75,9 +75,9 @@ export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,c
     value=recovered||newValue;recoveredLocally=!!recovered;
    }catch{value=newValue}
   }
-  original.current=JSON.stringify(value);setEditing(value);if(recoveredLocally)setAutoSaveStatus('Saved locally');window.scrollTo({top:0,behavior:'smooth'});
+  original.current=JSON.stringify(value);setOtherStone(!!value.stone&&!stones.includes(value.stone));setEditing(value);if(recoveredLocally)setAutoSaveStatus('Saved locally');window.scrollTo({top:0,behavior:'smooth'});
  }
- function close(){if(locked)return;if(dirty&&!window.confirm('Discard the unsaved changes? Choose Cancel to continue editing and save a draft.'))return;setEditing(null);setIssues([]);setNewProduct(false)}
+ function close(){if(locked)return;if(dirty&&!window.confirm('Discard the unsaved changes? Choose Cancel to continue editing and save a draft.'))return;setEditing(null);setIssues([]);setNewProduct(false);setOtherStone(false)}
  const update=(key:keyof Product,value:any)=>{setIssues([]);setEditing(old=>old?{...old,[key]:value}:old)};
  function updateSale(key:'originalPrice'|'discountedPrice'|'discountPercent',value:number|null){
   setIssues([]);
@@ -127,7 +127,8 @@ export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,c
    <div className="form-grid">
     <label>Product SKU<input maxLength={40} value={editing.sku||''} disabled={locked} onChange={event=>update('sku',event.target.value.toUpperCase())}/><small>Leave blank to assign a SKU automatically. Existing product links remain the same.</small></label>
     <label>Product name<input maxLength={150} value={editing.name} disabled={locked} onChange={event=>update('name',event.target.value)}/></label>
-    <label>Gemstone<select value={editing.stone} disabled={locked||!editing.custom} onChange={event=>update('stone',event.target.value)}><option value="">Choose a gemstone</option>{stones.map(stone=><option key={stone}>{stone}</option>)}</select></label>
+    <label>Gemstone<select value={otherStone?'Other':editing.stone} disabled={locked||!editing.custom} onChange={event=>{const value=event.target.value;setOtherStone(value==='Other');update('stone',value==='Other'?'':value)}}><option value="">Choose a gemstone</option>{stones.map(stone=><option key={stone}>{stone}</option>)}<option value="Other">Other</option></select></label>
+    {otherStone&&<label>Other gemstone name<input maxLength={60} value={editing.stone} disabled={locked||!editing.custom} onChange={event=>update('stone',event.target.value)}/></label>}
     <label>Engraving / design name<input maxLength={100} disabled={locked||!editing.custom} value={editing.engraving} onChange={event=>update('engraving',event.target.value)}/></label>
     <label>Metal<input value="925 sterling silver" readOnly/></label>
     <label>Availability<select value={editing.status} disabled={locked} onChange={event=>update('status',event.target.value)}>{['Design preview','Ready for review','Unavailable'].map(value=><option key={value}>{value}</option>)}</select></label>

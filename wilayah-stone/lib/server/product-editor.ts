@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {catalog,stones,type Product} from '../catalog';
+import {catalog,type Product} from '../catalog';
 import {HttpError,json} from '../http';
 import {getRecord,saveCatalogueProduct} from './data';
 import {parseProductCommerce} from '../product-commerce';
@@ -14,7 +14,7 @@ const text=(max:number)=>z.string().max(max).default('');
 // Drafts keep the same safety and size limits. Completeness is checked on publication.
 const schema=z.object({
  id:productId,sku:z.string().trim().toUpperCase().max(40).default(''),
- name:text(150),stone:z.string().max(60).refine(v=>!v||stones.includes(v)).default(''),engraving:text(100),metal:z.literal('925 sterling silver').default('925 sterling silver'),
+ name:text(150),stone:z.string().trim().max(60).default(''),engraving:text(100),metal:z.literal('925 sterling silver').default('925 sterling silver'),
  price:z.number().finite().min(0).max(100000000).nullable().default(null),status:z.enum(['Design preview','Unavailable','Ready for review']).default('Design preview'),
  originalPrice:z.number().finite().min(0).max(100000000).nullable().default(null),
  discountedPrice:z.number().finite().min(0).max(100000000).nullable().default(null),

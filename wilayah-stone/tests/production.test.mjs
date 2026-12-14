@@ -297,6 +297,11 @@ test('Create and publish assigns a SKU, saves pasted colours, and reports precis
  const result=await post('product',{intent:'publish',create:true,data});assert.equal(result.status,200,await result.clone().text());const saved=(await getProducts()).find(p=>p.id===data.id);assert.equal(saved.sku,data.id);assert.equal(saved.descriptionRichText.content[1].content[0].marks[1].attrs.color,'rgba(0, 0, 0, 0.8)');
  const response=await post('product',{intent:'publish',create:true,data:{id:'PRD-EMPTY-PUBLISH'}});assert.equal(response.status,400);const error=(await response.json()).error;for(const field of ['name','gemstone','description','images'])assert.match(error,new RegExp(field,'i'));assert.equal(globalThis.storeTest.rows.has('PRD-EMPTY-PUBLISH'),false);
 });
+test('custom gemstone names can be published and remain searchable',async()=>{
+ manager();const data={...newProduct('PRD-CUSTOM-GEMSTONE',''),stone:'Lapis Lazuli',published:true,imageIds:productMedia(),descriptionRichText:richDescription()};
+ const result=await post('product',{intent:'publish',create:true,data});assert.equal(result.status,200,await result.clone().text());
+ const saved=(await getProducts()).find(product=>product.id===data.id);assert.equal(saved.stone,'Lapis Lazuli');assert.equal(matchesSearch(saved,'lapis lazuli'),true);
+});
 test('draft saving retains authentication, ownership checks, content limits and stale-edit protection',async()=>{
  reset(null);assert.equal((await post('product',{intent:'draft',create:true,data:{id:'PRD-NO-STAFF'}})).status,401);manager();const id='PRD-SAFE-DRAFT';assert.equal((await post('product',{intent:'draft',create:true,data:{id}})).status,200);const row=globalThis.storeTest.rows.get(id);
  assert.equal((await post('product',{intent:'draft',expectedUpdatedAt:'stale',data:{id,name:'An old overwrite'}})).status,409);
