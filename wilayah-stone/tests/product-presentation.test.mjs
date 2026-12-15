@@ -23,7 +23,7 @@ function moduleURL(file){
  const url='data:text/javascript;base64,'+Buffer.from(js).toString('base64');modules.set(file,url);return url;
 }
 
-const {ProductInformation,ProductPriceDisplay,ProductFacts}=await import(moduleURL('app/components/product-presentation.tsx'));
+const {ProductInformation,ProductPriceDisplay,ProductFacts,ProductSpecifications}=await import(moduleURL('app/components/product-presentation.tsx'));
 const {normalizeProductSale,productPricingIssues,productSale}=await import(moduleURL('lib/product-pricing.ts'));
 
 const product={id:'PRD-TEST-RING',name:'A considered Aqeeq ring',stone:'Aqeeq',engraving:'Plain',metal:'925 sterling silver',price:null,originalPrice:50000,discountedPrice:40000,discountPercent:25,showPublicPrice:true,soldCount:12,availableQuantity:25,condition:'New',status:'Made to order',weight:'8 grams',dimensions:'12 × 16 mm',origin:'Yemen',treatment:'No treatment disclosed',description:'An individually selected Aqeeq stone set in 925 sterling silver.',attributes:[{id:'one',name:'Colour',values:['Red']}],supplier:'',capacity:0,deliveryDays:0,verified:false};
@@ -44,6 +44,17 @@ test('public price display requires opt-in and shows the original and discounted
  const regular=renderToStaticMarkup(React.createElement(ProductPriceDisplay,{product:{...product,price:32000,originalPrice:null,discountedPrice:null,discountPercent:null,showPublicPrice:true}}));
  assert.match(regular,/32,000/);
  const hidden=renderToStaticMarkup(React.createElement(ProductPriceDisplay,{product:{...product,showPublicPrice:false}}));
+ assert.match(hidden,/Personal quotation/);assert.doesNotMatch(hidden,/50,000|40,000/);
+});
+
+test('buyer specifications include the gemstone and respect public price visibility',()=>{
+ const visible=renderToStaticMarkup(React.createElement(ProductSpecifications,{product}));
+ assert.match(visible,/<dt>Gemstone<\/dt><dd>Aqeeq<\/dd>/);
+ assert.match(visible,/<dt>Price<\/dt><dd><span class="product-price-display">/);
+ assert.match(visible,/50,000/);assert.match(visible,/40,000/);assert.match(visible,/20% OFF/);
+ const hidden=renderToStaticMarkup(React.createElement(ProductSpecifications,{product:{...product,showPublicPrice:false}}));
+ assert.match(hidden,/<dt>Gemstone<\/dt><dd>Aqeeq<\/dd>/);
+ assert.match(hidden,/<dt>Price<\/dt><dd><span class="product-price-display">/);
  assert.match(hidden,/Personal quotation/);assert.doesNotMatch(hidden,/50,000|40,000/);
 });
 

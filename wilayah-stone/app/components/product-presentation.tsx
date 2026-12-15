@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import type {Product} from '../../lib/catalog';
 import {hasVariations,productPriceLabel} from '../../lib/variations';
 import {productMoney,productSale} from '../../lib/product-pricing';
@@ -18,17 +19,19 @@ export function ProductFacts({product}:{product:Product}){
 }
 
 export function ProductSpecifications({product}:{product:Product}){
- const rows=[
-  ...(product.attributes||[]).filter(attribute=>attribute.name.trim()&&attribute.values.length).map(attribute=>[attribute.name,attribute.values.join(' / ')]),
-  ['Material',productMaterialDescription(product)],
-  ['Engraving',product.engraving==='Plain'?'Plain stone':product.engraving],
-  ['Silver weight',product.weight],
-  ['Stone dimensions',product.dimensions],
-  ['Origin',product.origin],
-  ['Treatments',product.treatment],
-  ['Availability',safePublicStatus(product.status)],
+ const rows:Array<{label:string;value:ReactNode}>=[
+  ...(product.attributes||[]).filter(attribute=>attribute.name.trim()&&attribute.values.length).map(attribute=>({label:attribute.name,value:attribute.values.join(' / ')})),
+  {label:'Gemstone',value:product.stone},
+  {label:'Price',value:<ProductPriceDisplay product={product}/>},
+  {label:'Material',value:productMaterialDescription(product)},
+  {label:'Engraving',value:product.engraving==='Plain'?'Plain stone':product.engraving},
+  {label:'Silver weight',value:product.weight},
+  {label:'Stone dimensions',value:product.dimensions},
+  {label:'Origin',value:product.origin},
+  {label:'Treatments',value:product.treatment},
+  {label:'Availability',value:safePublicStatus(product.status)},
  ];
- return <dl>{rows.filter(([,value])=>value.trim()).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+ return <dl>{rows.filter(({value})=>typeof value!=='string'||value.trim()).map(({label,value})=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
 export function ProductInformation({product}:{product:Product}){
