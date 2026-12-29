@@ -1,0 +1,26 @@
+بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+اَللّٰهُمَّ صَلِّ عَلٰى مُحَمَّدٍ وَّآلِ مُحَمَّدٍ
+
+Daily Task Report
+Date: Tuesday, 15 December 2026
+Project: Wilayah Stone and Lazeez Events
+Working Time: 10:18 PM – 5:14 PM
+Work Coordination: Sayyid
+
+Today’s work focused on resolving the buyer-side product specification display and reviewing requested calligraphy proof corrections.
+
+Buyer Product Specifications
+
+Updated the buyer-facing product specifications to show the gemstone name and a price row. The price row follows the existing storefront visibility setting: a public price or sale price is shown when enabled; otherwise buyers see “Personal quotation,” and internal prices remain hidden.
+
+Deployed the change to Vercel and verified the live product page. The product specifications displayed “Aqeeq” and “Personal quotation” for a product whose numeric price is not public.
+
+Focused product-presentation tests passed, TypeScript validation passed, and the production build completed successfully.
+
+Calligraphy Proof Review
+
+Reviewed the submitted calligraphy proof images and noted the requested diacritic correction: use damma (“uu”) over “sa,” not “su.” Requested clarification of the wording shown on the left and right sides, and asked that the final lettering be clear and legible.
+
+The artwork was approved subject to the noted correction and clarity updates. The corrected final proof should be checked against these notes before production.
+
+Prepared by: Sayyid

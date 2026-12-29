@@ -6,6 +6,6 @@ export const publicContact = {
   whatsappHref: 'https://wa.me/923705198895',
   telephoneHref: 'tel:+923705198895',
   facebook: 'https://www.facebook.com/profile.php?id=61596155120034',
-  instagram: 'https://www.instagram.com/wilayahstone/',
-  instagramHandle: '@wilayahstone',
+  instagram: 'https://www.instagram.com/wilayah_stone/',
+  instagramHandle: '@wilayah_stone',
 } as const;

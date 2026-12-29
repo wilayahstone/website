@@ -1,0 +1,37 @@
+بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+اَللّٰهُمَّ صَلِّ عَلٰى مُحَمَّدٍ وَّآلِ مُحَمَّدٍ
+
+Daily Task Report
+Date: Monday, 28 December 2026
+Project: Wilayah Stone
+Working Time: 12:30 PM – 6:30 PM
+Work Coordination: Sayyid
+
+Completed Tasks: 5
+
+Ring Size Guide
+
+1. Created a US / UK / EU ring-size chart covering US sizes 6 through 13 in half-size steps.
+2. Marked international equivalents as approximate and advised customers to confirm sizing with the atelier before agreeing an order.
+3. Added the chart to the home sizing guide.
+4. Added the chart to the ring personalisation sizing step.
+5. Linked product configuration to the home chart while keeping US-size selection and the WhatsApp quotation button unchanged.
+
+Business Decisions Preserved
+
+- Kept personal quotations and the existing WhatsApp ordering/payment discussion; did not add public starting prices or change the quotation flow.
+- Did not add a domain, payment advance percentage, delivery charges/timelines, or return/resizing promises because those details were deferred or not finalised.
+- Kept design renders identified as references; no actual product photos were supplied for this task.
+
+Validation and Release
+
+- TypeScript check passed, focused ESLint checks passed, and the production Vercel build completed successfully.
+- Committed the five sizing-guide files as `03eb603` and pushed the commit to `main`.
+- Production deployment remains pending. No deployment or CI check was reported for the pushed commit, and Vercel deployment access was unavailable in this session. The public health endpoint returned HTTP 200, but the live page did not show the new chart, so deployment is not claimed as complete.
+
+Follow-up Items
+
+- Arrange a meeting with Mr Zain.
+- Update the Wilayah Stone Instagram profile's broken website link to https://wilayahstone.vercel.app/#ring-size-chart. This Instagram profile change is pending; it cannot be made from the website code workspace.
+
+Prepared by: Sayyid

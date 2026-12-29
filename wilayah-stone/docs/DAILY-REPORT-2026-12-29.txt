@@ -1,0 +1,30 @@
+بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+اَللّٰهُمَّ صَلِّ عَلٰى مُحَمَّدٍ وَّآلِ مُحَمَّدٍ
+
+Daily Task Report
+Date: Tuesday, 29 December 2026
+Project: Wilayah Stone
+Working Time: 12:30 PM – 6:30 PM
+Work Coordination: Sayyid
+
+Completed Tasks: 5
+
+Admin Catalogue Listing Issue
+
+1. Investigated the issue where Add product reopened an old browser autosave instead of starting a new listing.
+2. Updated Add product to always open a blank form with a fresh product reference, separate from saved local copies.
+3. Added a Discard local draft option when a previous browser-local product copy is detected. Discarding it does not delete a catalogue product.
+4. Ensured a new listing uses its own generated product reference and never reuses a previous local copy as its identity, so duplicate validation applies to the new listing's identity and SKU.
+5. Confirmed successful Save as draft, Create & publish and Schedule listing actions clear the current listing's local autosave; documented the updated behavior and ran the project TypeScript check and production tests.
+
+Validation and Release
+
+- TypeScript check passed, and all 84 production tests passed.
+- ESLint was run on the edited component but reported existing lint errors unrelated to this change.
+- The code fix is complete in the workspace. Production deployment is pending; the live admin panel will not receive the fix until it is deployed.
+
+Follow-up Items
+
+- Deploy the website changes and verify that Add product opens a blank form in the live admin panel.
+
+Prepared by: Sayyid
