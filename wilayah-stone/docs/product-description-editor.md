@@ -9,6 +9,7 @@ Open the store workspace, choose Products & catalogue, then Edit product or Add 
 - Use Insert or edit image for a PNG, JPEG or WebP up to 5 MB. Supply useful alt text and an optional caption. Select an inserted image to change its image, alt text or caption, or remove it from the description.
 - Reading preview uses the same safe renderer as customer product pages. Saving captures the current editor content together with the other product fields. A discard prompt protects unsaved changes when closing the editor.
 - Save as draft accepts incomplete names, descriptions, specifications and product images. Saved drafts are private and appear in the Drafts filter; choose Resume draft to continue with the same product reference and SKU.
+- Add product always opens a new blank listing; browser-local autosaves from other products are kept separate. When a previous local copy is detected, use Discard local draft in the editor to remove that browser copy without deleting a catalogue product.
 - Create & publish product or Publish product checks the publication requirements and explains missing details in the editor. A blank SKU is assigned automatically. Completed saves open the matching Drafts or Published list and clear the search so the saved product is visible.
 - Save changes updates a published listing. Save as draft changes that product to private until it is published again. Draft saving does not bypass image ownership, content safety, access controls or stale-edit checks.
 

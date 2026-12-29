@@ -21,7 +21,7 @@ type CreateConfirmation={id:string;name:string;intent:'draft'|'publish'|'schedul
 function localDateTime(value:string){const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 const emptyEditorState:EditorState={ready:false,valid:false,draftValid:false,uploading:false,issue:''};
 export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,canWrite,canArchive}:{products:Product[];suppliers:any[];busy:boolean;mutate:Mutate;mutateProduct:ProductMutation;canWrite:boolean;canArchive:boolean}){
- const [query,setQuery]=useState(''),[filter,setFilter]=useState('All products'),[stoneFilter,setStoneFilter]=useState('All gemstones'),[editing,setEditing]=useState<Product|null>(null),[creating,setCreating]=useState(false),[newProduct,setNewProduct]=useState(false),[otherStone,setOtherStone]=useState(false),[createdConfirmation,setCreatedConfirmation]=useState<CreateConfirmation|null>(null),[uploading,setUploading]=useState<Record<number,boolean>>({}),[descriptionState,setDescriptionState]=useState<EditorState>(emptyEditorState),[issues,setIssues]=useState<string[]>([]),[saving,setSaving]=useState<'draft'|'publish'|'schedule'|null>(null),[autoSaveStatus,setAutoSaveStatus]=useState<'Saving…'|'Saved'|'Saved locally'|'Offline — saved locally'|'Local save unavailable'|''>( ''),[online,setOnline]=useState(true);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('All products'),[stoneFilter,setStoneFilter]=useState('All gemstones'),[editing,setEditing]=useState<Product|null>(null),[creating,setCreating]=useState(false),[newProduct,setNewProduct]=useState(false),[otherStone,setOtherStone]=useState(false),[createdConfirmation,setCreatedConfirmation]=useState<CreateConfirmation|null>(null),[uploading,setUploading]=useState<Record<number,boolean>>({}),[descriptionState,setDescriptionState]=useState<EditorState>(emptyEditorState),[issues,setIssues]=useState<string[]>([]),[saving,setSaving]=useState<'draft'|'publish'|'schedule'|null>(null),[autoSaveStatus,setAutoSaveStatus]=useState<'Saving…'|'Saved'|'Saved locally'|'Offline — saved locally'|'Local save unavailable'|''>( ''),[discardableLocalDraftKey,setDiscardableLocalDraftKey]=useState<string|null>(null),[online,setOnline]=useState(true);
  const original=useRef(''),savingLock=useRef(false),autoSaving=useRef(false),errorBox=useRef<HTMLDivElement>(null),descriptionEditor=useRef<DescriptionEditorHandle>(null),autoSaveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),successDialog=useRef<HTMLDialogElement>(null);
  const dirty=!!editing&&JSON.stringify(editing)!==original.current,locked=busy||saving!==null;
  useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
@@ -66,17 +66,16 @@ export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,c
  function start(product?:Product){
   setDescriptionState(emptyEditorState);setUploading({});setIssues([]);setCreating(!product);setNewProduct(!product);setAutoSaveStatus('');
   const newValue:Product={id:'PRD-'+crypto.randomUUID().replace(/-/g,'').slice(0,20).toUpperCase(),sku:'',name:'',stone:'',engraving:'Plain',metal:'925 sterling silver',price:null,originalPrice:null,discountedPrice:null,discountPercent:null,soldCount:0,availableQuantity:0,condition:'New',status:'Design preview',weight:'',dimensions:'',origin:'',treatment:'',description:'',supplier:'',capacity:0,deliveryDays:0,verified:false,published:false,custom:true,imageIds:[]};
-  let value:Product,recoveredLocally=false;
+  let value:Product,localDraftKey:string|null=null;
   if(product)value=structuredClone(product);
   else{
    try{
-    const keys=Object.keys(localStorage).filter(key=>key.startsWith('ws-product-draft-'));
-    let recovered:Product|null=null,recoveredAt=0;
-    for(const key of keys){try{const candidate=JSON.parse(localStorage.getItem(key)||'null') as (Product&{_localSavedAt?:string})|null,at=Date.parse(candidate?._localSavedAt||'')||0;if(candidate?.id?.startsWith('PRD-')&&(candidate.name||candidate.description||candidate.imageIds?.length)&&at>=recoveredAt){recovered=candidate;recoveredAt=at}}catch{}}
-    value=recovered||newValue;recoveredLocally=!!recovered;
+    let newestAt=0;
+    for(const key of Object.keys(localStorage).filter(key=>key.startsWith('ws-product-draft-'))){try{const candidate=JSON.parse(localStorage.getItem(key)||'null') as (Product&{_localSavedAt?:string})|null,at=Date.parse(candidate?._localSavedAt||'')||0;if(candidate?.id&&at>0&&at>=newestAt){localDraftKey=key;newestAt=at}}catch{}}
+    value=newValue;
    }catch{value=newValue}
   }
-  original.current=JSON.stringify(value);setOtherStone(!!value.stone&&!stones.includes(value.stone));setEditing(value);if(recoveredLocally)setAutoSaveStatus('Saved locally');window.scrollTo({top:0,behavior:'smooth'});
+  setDiscardableLocalDraftKey(product?null:localDraftKey);original.current=JSON.stringify(value);setOtherStone(!!value.stone&&!stones.includes(value.stone));setEditing(value);window.scrollTo({top:0,behavior:'smooth'});
  }
  function close(){if(locked)return;if(dirty&&!window.confirm('Discard the unsaved changes? Choose Cancel to continue editing and save a draft.'))return;setEditing(null);setIssues([]);setNewProduct(false);setOtherStone(false)}
  const update=(key:keyof Product,value:any)=>{setIssues([]);setEditing(old=>old?{...old,[key]:value}:old)};
@@ -100,6 +99,7 @@ export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,c
  const image=(index:number,id:string)=>{const values=[...(editing?.imageIds||[])];if(id)values[index]=id;else values.splice(index,1);update('imageIds',values)};
  const moveImage=(index:number,direction:-1|1)=>{const values=[...(editing?.imageIds||[])],next=index+direction;if(next<0||next>=values.length)return;[values[index],values[next]]=[values[next],values[index]];update('imageIds',values)};
  function showIssues(messages:string[]){setIssues(messages);requestAnimationFrame(()=>errorBox.current?.focus())}
+ function discardLocalDraft(){if(!discardableLocalDraftKey||!window.confirm('Discard the saved local draft from this browser? This will not delete a catalogue product.'))return;try{localStorage.removeItem(discardableLocalDraftKey);setDiscardableLocalDraftKey(null)}catch{showIssues(['The local draft could not be discarded because browser storage is unavailable.'])}}
  async function save(intent:'draft'|'publish'|'schedule'){
   if(!editing||savingLock.current||locked)return;
   const current=descriptionEditor.current?.snapshot();if(!current?.ready){showIssues(['Please wait for the description editor to open.']);return}
@@ -114,7 +114,7 @@ export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,c
    const result=await mutateProduct({intent,create:creating,expectedUpdatedAt:creating?undefined:editing.updated,data},intent==='schedule'?'Listing scheduled. It will appear automatically at the selected time.':intent==='draft'?'Draft saved. Reopen it from the Drafts list to continue editing.':creating?'Product created and published.':editing.published===false?'Product published.':'Product changes saved.');
    if(result){
     try{localStorage.removeItem('ws-product-draft-'+editing.id)}catch{}
-    if(newProduct)setCreatedConfirmation({id:result.id,name:editing.name||'Untitled product',intent});
+    if(discardableLocalDraftKey==='ws-product-draft-'+editing.id)setDiscardableLocalDraftKey(null);if(newProduct)setCreatedConfirmation({id:result.id,name:editing.name||'Untitled product',intent});
     original.current='';setEditing(null);setNewProduct(false);setFilter(intent==='draft'?'Drafts':intent==='schedule'?'Scheduled':'Published');setQuery('');
    }else showIssues(['The product could not be saved. Your work is still in the editor. Check the message above, then try again.'])
   }finally{savingLock.current=false;setSaving(null)}
@@ -139,7 +139,7 @@ export function CatalogueManager({products,suppliers,busy,mutate,mutateProduct,c
    <VolumePricingManager enabled={editing.volumePricingEnabled||false} tiers={editing.quantityDiscounts||[]} disabled={locked} onChange={(enabled,tiers)=>{update('volumePricingEnabled',enabled);update('quantityDiscounts',tiers)}}/>
    <VariationManager key={'variations-'+editing.id} value={{variationOptions:editing.variationOptions||[],variations:editing.variations||[],showVariationPrices:editing.showVariationPrices||false}} disabled={locked} onChange={value=>{setIssues([]);setEditing(old=>old?{...old,...value}:old)}}/>
    <h4>Product images</h4><p className="small">Add a gallery of up to eight images. Reorder or remove images before publishing.</p>
-   {autoSaveStatus&&<p className="small" role="status">Draft: {autoSaveStatus}</p>}
+   {autoSaveStatus&&<p className="small" role="status">Draft: {autoSaveStatus}</p>}{discardableLocalDraftKey&&<div className="row"><p className="small">A previous local draft is saved in this browser.</p><button type="button" className="outline" disabled={locked} onClick={discardLocalDraft}><Trash2 size={15}/>Discard local draft</button></div>}
    <div className="admin-image-grid">{(editing.imageIds||[]).map((id,index)=><div className="admin-gallery-item" key={id+'-'+index}><MediaUpload purpose="product-image" label={index===0?'Main product image':`Gallery image ${index+1}`} value={id} onChange={next=>image(index,next)} onBusyChange={value=>setUploading(old=>({...old,[index]:value}))} disabled={locked}/><div className="row"><button type="button" className="text-link" disabled={locked||index===0} onClick={()=>moveImage(index,-1)}><ChevronLeft size={15}/>Move left</button><button type="button" className="text-link" disabled={locked||index===editing.imageIds!.length-1} onClick={()=>moveImage(index,1)}>Move right<ChevronRight size={15}/></button><button type="button" className="text-link" disabled={locked} onClick={()=>image(index,'')}><Trash2 size={15}/>Remove</button></div></div>)}</div>
    {(editing.imageIds||[]).length<8&&<button type="button" className="outline" disabled={locked} onClick={()=>update('imageIds',[...(editing.imageIds||[]),''])}>Add gallery image</button>}
    <h4>Specifications & sourcing</h4><div className="form-grid">
